@@ -1,0 +1,72 @@
+// Alle modellen worden hier in code opgebouwd uit eenvoudige vormen. Geen externe bestanden.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+
+const TEAM = -1; // kleur die per speler wordt ingevuld
+type P = THREE.BufferGeometry;
+const C = { hout: 0x8a5f3a, donker: 0x5d3f28, riet: 0xc9a65b, rietd: 0xa88443, leem: 0xd8c3a0, klei: 0xb0583a, steen: 0x8f8d86, huid: 0xe0ad82, zout: 0xf4f1ea, gras: 0x6f8f45, ijzer: 0xa9b0b5, linnen: 0xe9dfc8, paard: 0x7a4b2c, zwart: 0x2c2622, vuur: 0xff9b2e };
+
+function fin(g: P, col: number, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0): P {
+  if (g.index) g = g.toNonIndexed(); g.deleteAttribute('uv');
+  g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz)).setPosition(x, y, z)); g.computeVertexNormals();
+  const n = g.attributes.position.count, c = new Float32Array(n * 3), t = new Float32Array(n), k = new THREE.Color(col === TEAM ? 0xffffff : col);
+  for (let i = 0; i < n; i++) { c[i * 3] = k.r; c[i * 3 + 1] = k.g; c[i * 3 + 2] = k.b; t[i] = col === TEAM ? 1 : 0; }
+  g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.setAttribute('aTeam', new THREE.BufferAttribute(t, 1)); return g;
+}
+const box = (w: number, h: number, d: number, col: number, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => fin(new THREE.BoxGeometry(w, h, d), col, x, y, z, rx, ry, rz);
+const cyl = (a: number, b: number, h: number, col: number, x = 0, y = 0, z = 0, s = 8, rx = 0, ry = 0, rz = 0) => fin(new THREE.CylinderGeometry(a, b, h, s), col, x, y, z, rx, ry, rz);
+const ball = (r: number, col: number, x = 0, y = 0, z = 0, sy = 1, d = 1) => { const g = new THREE.IcosahedronGeometry(r, d); g.scale(1, sy, 1); return fin(g, col, x, y, z); };
+/** Zadeldak: driehoekig prisma met overstek. */
+function roof(w: number, h: number, d: number, col: number, y: number, x = 0, z = 0, ry = 0) {
+  const s = new THREE.Shape([new THREE.Vector2(-w / 2, 0), new THREE.Vector2(w / 2, 0), new THREE.Vector2(w * 0.07, h), new THREE.Vector2(-w * 0.07, h)]);
+  const g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }); g.translate(0, 0, -d / 2); return fin(g, col, x, y, z, 0, ry, 0);
+}
+const flag = (x: number, y: number, z: number, h = 1.1) => [cyl(0.03, 0.04, h, C.donker, x, y + h / 2, z, 5), box(0.42, 0.24, 0.03, TEAM, x + 0.23, y + h - 0.14, z)];
+const M = (l: P[]) => mergeGeometries(l)!;
+const fence = (s: number, h = 0.35) => { const l: P[] = [], k = s / 2 - 0.12; for (let i = 0; i <= s * 3; i++) { const p = -k + (i * 2 * k) / (s * 3); l.push(cyl(0.05, 0.06, h, C.hout, p, h / 2, -k, 5), cyl(0.05, 0.06, h, C.hout, -k, h / 2, p, 5), cyl(0.05, 0.06, h, C.hout, k, h / 2, p, 5)); if (Math.abs(p) > 0.5) l.push(cyl(0.05, 0.06, h, C.hout, p, h / 2, k, 5)); } return l; };
+
+// ---- gebouwen, gecentreerd op 0,0
+export const buildingModels: Record<string, () => P> = {
+  terp: () => M([cyl(1.35, 1.62, 0.5, C.gras, 0, 0.25, 0, 12), cyl(1.2, 1.32, 0.12, 0xa98e63, 0, 0.54, 0, 12), box(1.7, 0.6, 1.05, C.leem, 0, 0.88, 0), box(1.74, 0.1, 1.09, C.donker, 0, 0.64, 0), roof(1.65, 0.85, 2.0, C.riet, 1.15, 0, 0, Math.PI / 2), box(2.05, 0.09, 0.26, TEAM, 0, 2.02, 0), box(0.34, 0.48, 0.06, C.donker, 0.2, 0.84, 0.54), box(0.7, 0.07, 0.07, C.hout, 0, 1.12, 0.6), box(0.5, 0.12, 0.7, 0xa98e63, 0.2, 0.35, 1.35, 0.5), ...flag(-1.0, 0.5, 0.75, 1.7), cyl(0.12, 0.14, 0.3, C.klei, 0.95, 0.7, 0.62), cyl(0.1, 0.12, 0.24, C.klei, 0.8, 0.68, 0.82)]),
+  hoeve: () => M([box(1.35, 0.5, 0.95, C.leem, 0, 0.27, 0), roof(1.4, 0.8, 1.65, C.rietd, 0.45, 0, 0, Math.PI / 2), box(0.26, 0.4, 0.05, C.donker, -0.15, 0.22, 0.49), box(0.2, 0.18, 0.05, TEAM, 0.35, 0.32, 0.49), box(0.5, 0.06, 0.12, TEAM, 0, 1.24, 0), box(0.4, 0.22, 0.26, C.hout, 0.62, 0.11, 0.74), cyl(0.12, 0.12, 0.3, C.klei, 0.4, 1.15, 0)]),
+  schuur: () => M([...[-0.6, 0.6].flatMap(x => [-0.5, 0.5].map(z => cyl(0.07, 0.08, 0.95, C.hout, x, 0.47, z, 6))), roof(1.5, 0.6, 1.6, C.riet, 0.92, 0, 0, Math.PI / 2), box(1.1, 0.4, 0.4, C.hout, 0, 0.2, -0.32), ball(0.27, 0xd9b75f, -0.35, 0.22, 0.2), ball(0.23, 0xd9b75f, 0.02, 0.18, 0.32), box(0.32, 0.26, 0.32, C.donker, 0.42, 0.13, 0.25), box(0.6, 0.07, 0.14, TEAM, 0, 1.52, 0)]),
+  akker: () => { const l: P[] = [box(1.92, 0.05, 1.92, 0x7a5a38, 0, 0.02, 0)]; for (let r = 0; r < 5; r++) for (let i = 0; i < 9; i++) l.push(cyl(0.02, 0.07, 0.22 + ((i * 7 + r * 5) % 4) * 0.03, (i + r) % 3 ? 0xc7b04a : 0x9fae4c, -0.8 + r * 0.4, 0.14, -0.82 + i * 0.205, 4)); return M(l); },
+  fuik: () => M([...[-0.32, 0, 0.32].map(x => cyl(0.03, 0.04, 0.9, C.donker, x, 0.3, -0.25, 5)), ...[-0.32, 0.32].map(x => cyl(0.03, 0.04, 0.8, C.donker, x, 0.27, 0.28, 5)), cyl(0.1, 0.24, 0.75, C.rietd, 0, 0.2, 0, 8, Math.PI / 2), box(0.7, 0.02, 0.02, C.linnen, 0, 0.6, -0.25), box(0.18, 0.14, 0.02, TEAM, 0.24, 0.66, -0.25)]),
+  kamp: () => M([box(2.8, 0.06, 2.8, 0xa58a5c, 0, 0.02, 0), ...fence(3, 0.6), box(1.7, 0.62, 0.85, C.hout, 0, 0.33, -0.75), roof(1.2, 0.6, 2.0, C.rietd, 0.62, 0, -0.75, Math.PI / 2), box(0.5, 0.36, 0.04, TEAM, -0.45, 0.42, -0.31), box(0.3, 0.46, 0.04, C.zwart, 0.35, 0.27, -0.31), cyl(0.06, 0.07, 0.8, C.hout, -0.7, 0.4, 0.5, 5), box(0.4, 0.07, 0.07, C.hout, -0.7, 0.62, 0.5), ball(0.12, C.linnen, -0.7, 0.86, 0.5), ...[0, 1, 2].map(i => cyl(0.02, 0.02, 1.1, C.hout, 0.7 + i * 0.12, 0.5, 0.35, 4, 0.25)), cyl(0.22, 0.22, 0.05, TEAM, 0.85, 0.3, 0.6, 10, 1.2), ...flag(1.2, 0, 1.2, 1.5)]),
+  schietbaan: () => M([box(2.8, 0.06, 2.8, 0x93a35a, 0, 0.02, 0), ...fence(3, 0.32), box(1.0, 0.7, 0.7, C.leem, -0.75, 0.37, -0.85), roof(1.0, 0.5, 1.25, C.klei, 0.7, -0.75, -0.85, Math.PI / 2), ...[0.35, 1.0].flatMap(x => [cyl(0.32, 0.32, 0.12, C.riet, x, 0.5, -0.95, 14, Math.PI / 2 - 0.15), cyl(0.2, 0.2, 0.14, TEAM, x, 0.5, -0.94, 14, Math.PI / 2 - 0.15), cyl(0.07, 0.07, 0.16, C.zout, x, 0.5, -0.93, 10, Math.PI / 2 - 0.15), box(0.05, 0.5, 0.05, C.donker, x, 0.24, -1.05)]), box(1.4, 0.08, 0.1, C.hout, 0.4, 0.35, 0.8), ...flag(-1.2, 0, 1.2, 1.4)]),
+  stal: () => M([box(2.8, 0.06, 2.8, 0xa58a5c, 0, 0.02, 0), ...fence(3, 0.42), box(2.3, 0.66, 0.95, C.donker, 0, 0.35, -0.7), roof(1.35, 0.7, 2.55, C.riet, 0.66, 0, -0.7, Math.PI / 2), ...[-0.75, 0, 0.75].map(x => box(0.45, 0.46, 0.05, C.zwart, x, 0.28, -0.21)), box(2.3, 0.08, 0.06, TEAM, 0, 0.6, -0.2), ball(0.3, 0xd9b75f, 0.8, 0.2, 0.55, 0.8), box(0.6, 0.2, 0.26, C.hout, -0.5, 0.12, 0.6), ...flag(1.2, 0, 1.2, 1.4)]),
+  smidse: () => M([box(1.3, 0.62, 1.0, C.steen, -0.1, 0.32, -0.2), roof(1.3, 0.55, 1.55, C.klei, 0.62, -0.1, -0.2, Math.PI / 2), box(0.34, 1.35, 0.34, C.steen, 0.62, 0.67, -0.35), box(0.38, 0.1, 0.38, C.zwart, 0.62, 1.38, -0.35), box(0.4, 0.3, 0.04, C.vuur, -0.2, 0.3, 0.31), box(0.3, 0.14, 0.16, C.ijzer, 0.45, 0.34, 0.6), cyl(0.12, 0.15, 0.28, C.donker, 0.45, 0.14, 0.6), box(0.7, 0.07, 0.14, TEAM, -0.1, 1.17, -0.2)]),
+  toren: () => M([cyl(0.34, 0.46, 1.5, C.steen, 0, 0.75, 0, 8), cyl(0.36, 0.36, 0.1, C.donker, 0, 1.1, 0, 8), cyl(0.5, 0.42, 0.14, C.hout, 0, 1.55, 0, 8), ...[0, 1, 2, 3, 4, 5].map(i => box(0.09, 0.34, 0.09, C.hout, Math.cos(i * 1.047) * 0.4, 1.78, Math.sin(i * 1.047) * 0.4)), cyl(0.02, 0.6, 0.45, TEAM, 0, 2.15, 0, 8), box(0.18, 0.34, 0.06, C.zwart, 0, 0.2, 0.43)]),
+  palissade: () => M([-0.36, -0.12, 0.12, 0.36].flatMap((x, i) => [-0.12, 0.12].map((z, j) => cyl(0.02, 0.13, 0.82 + ((i * 3 + j * 5) % 4) * 0.06, (i + j) % 2 ? C.hout : 0x7b5433, x, 0.42, z, 5))).concat([box(1, 0.07, 0.32, C.donker, 0, 0.45, 0)])),
+  poort: () => M([box(0.16, 1.15, 0.4, C.donker, -0.42, 0.57, 0), box(0.16, 1.15, 0.4, C.donker, 0.42, 0.57, 0), box(1.05, 0.16, 0.44, C.hout, 0, 1.12, 0), box(0.6, 0.3, 0.05, TEAM, 0, 1.32, 0), box(0.08, 0.8, 0.34, C.hout, -0.32, 0.42, 0.1), box(0.08, 0.8, 0.34, C.hout, 0.32, 0.42, 0.1)]),
+  werkplaats: () => M([box(2.8, 0.06, 2.8, 0x9b8660, 0, 0.02, 0), ...[-1.0, 0, 1.0].flatMap(x => [-1.0, 0.25].map(z => cyl(0.08, 0.09, 1.0, C.hout, x, 0.5, z, 6))), roof(1.8, 0.65, 2.6, C.klei, 1.0, 0, -0.38, Math.PI / 2), box(1.6, 0.16, 0.2, C.hout, 0, 0.3, -0.4), box(0.2, 0.3, 0.6, C.donker, -0.5, 0.15, -0.4), box(0.2, 0.3, 0.6, C.donker, 0.5, 0.15, -0.4), cyl(0.3, 0.3, 0.09, C.donker, 0.85, 0.32, 0.85, 12, 1.2), cyl(0.11, 0.11, 1.3, C.hout, -0.55, 0.14, 0.85, 7, 0, 0, Math.PI / 2), cyl(0.11, 0.11, 1.3, C.hout, -0.55, 0.14, 1.1, 7, 0, 0, Math.PI / 2), box(1.0, 0.09, 0.2, TEAM, 0, 1.66, -0.38), ...flag(1.25, 0, 1.25, 1.4)]),
+  baken: () => M([cyl(1.3, 1.45, 0.4, C.steen, 0, 0.2, 0, 10), cyl(0.62, 0.95, 1.5, C.zout, 0, 1.15, 0, 10), cyl(0.74, 0.76, 0.28, TEAM, 0, 1.1, 0, 10), cyl(0.44, 0.6, 1.2, C.zout, 0, 2.5, 0, 10), cyl(0.51, 0.55, 0.24, TEAM, 0, 2.45, 0, 10), cyl(0.72, 0.5, 0.16, C.donker, 0, 3.16, 0, 10), cyl(0.5, 0.26, 0.34, C.ijzer, 0, 3.4, 0, 8), ball(0.34, C.vuur, 0, 3.72, 0, 1.4), box(0.36, 0.6, 0.1, C.donker, 0, 0.68, 0.92)]),
+};
+
+// ---- grondstoffen
+const boom = (v: number) => M([cyl(0.06, 0.1, 0.6, 0x6a4a30, 0, 0.3, 0, 6), ball(0.4, [0x55803c, 0x6a8c3a, 0x497343][v], 0, 0.92 + v * 0.06, 0, 1.15), ball(0.27, [0x64904a, 0x7b9c46, 0x568250][v], 0.17, 1.25 + v * 0.08, 0.1, 1.1)]);
+export const resModels: Record<string, () => P> = {
+  boom0: () => boom(0), boom1: () => boom(1), boom2: () => boom(2),
+  braam: () => M([ball(0.36, 0x4c6d35, 0, 0.24, 0, 0.75), ball(0.24, 0x5a7d3e, 0.24, 0.2, 0.16, 0.8), ...[[0.1, 0.46, 0.18], [-0.2, 0.36, 0.2], [0.3, 0.34, 0.24], [0.02, 0.33, 0.33], [-0.26, 0.38, -0.05], [0.2, 0.44, -0.12]].map(([x, y, z]) => ball(0.055, 0x7d1f55, x, y, z, 1, 0))]),
+  klei: () => M([cyl(0.42, 0.5, 0.12, 0x8d452e, 0, 0.05, 0, 9), ball(0.24, 0xb65c3c, -0.14, 0.16, 0.06, 0.8, 0), ball(0.2, 0xc56c48, 0.17, 0.17, -0.12, 0.8, 0), box(0.2, 0.12, 0.14, 0xd07a54, 0.16, 0.16, 0.22, 0, 0.5)]),
+  zout: () => M([cyl(0.46, 0.5, 0.08, 0xcfd9d8, 0, 0.03, 0, 9), cyl(0.02, 0.25, 0.36, C.zout, -0.1, 0.22, 0.02, 7), cyl(0.02, 0.18, 0.26, 0xffffff, 0.2, 0.17, 0.14, 7), cyl(0.02, 0.14, 0.2, C.zout, 0.12, 0.14, -0.22, 7)]),
+};
+
+// ---- eenheden: romp, been (tweemaal gebruikt) en arm met gereedschap
+export interface UnitModel { body: P; leg: P | null; arm: P; legX: number; legY: number; armPos: [number, number, number]; ride: number }
+const kop = (y: number, hat: P[] = []) => [ball(0.095, C.huid, 0, y, 0), ...hat];
+const romp = (y = 0.36, broad = 1) => [cyl(0.1 * broad, 0.15 * broad, 0.3, TEAM, 0, y, 0, 8), cyl(0.152 * broad, 0.152 * broad, 0.04, C.donker, 0, y - 0.05, 0, 8), cyl(0.035, 0.035, 0.24, C.huid, -0.15 * broad, y + 0.01, 0.03, 5, 0.3, 0, -0.25)];
+const been = () => M([box(0.075, 0.22, 0.08, C.donker, 0, -0.11, 0), box(0.08, 0.05, 0.13, C.zwart, 0, -0.21, 0.02)]);
+const armB = () => cyl(0.035, 0.035, 0.22, C.huid, 0, -0.08, 0.05, 5, -0.6);
+const paardB = () => [box(0.2, 0.24, 0.62, C.paard, 0, 0.46, 0), box(0.12, 0.34, 0.17, C.paard, 0, 0.68, 0.33, 0.5), box(0.11, 0.13, 0.28, C.paard, 0, 0.84, 0.47, 0.35), box(0.04, 0.3, 0.12, C.zwart, 0, 0.74, 0.24, 0.5), box(0.05, 0.3, 0.06, C.zwart, 0, 0.42, -0.34, -0.3), box(0.24, 0.05, 0.3, TEAM, 0, 0.6, -0.02)];
+const wiel = (x: number, z: number, r = 0.17) => cyl(r, r, 0.07, C.donker, x, r, z, 10, 0, 0, Math.PI / 2);
+export const unitModels: Record<string, () => UnitModel> = {
+  dorpeling: () => ({ body: M([...romp(), ...kop(0.6, [cyl(0.03, 0.16, 0.09, C.riet, 0, 0.68, 0, 9)])]), leg: been(), arm: M([armB(), cyl(0.016, 0.016, 0.36, C.hout, 0, -0.06, 0.18, 4, 1.1), box(0.05, 0.05, 0.14, C.ijzer, 0, 0.05, 0.33)]), legX: 0.065, legY: 0.23, armPos: [0.15, 0.47, 0], ride: 0 }),
+  speerman: () => ({ body: M([...romp(), ...kop(0.6, [cyl(0.05, 0.11, 0.09, C.donker, 0, 0.67, 0, 8)]), cyl(0.15, 0.15, 0.04, C.hout, -0.17, 0.38, 0.12, 10, Math.PI / 2), cyl(0.06, 0.06, 0.06, TEAM, -0.17, 0.38, 0.13, 8, Math.PI / 2)]), leg: been(), arm: M([armB(), cyl(0.014, 0.014, 1.0, C.hout, 0, 0.0, 0.14, 4, 0.35), cyl(0.002, 0.035, 0.15, C.ijzer, 0, 0.53, 0.33, 5, 0.35)]), legX: 0.065, legY: 0.23, armPos: [0.15, 0.47, 0], ride: 0 }),
+  bijlman: () => ({ body: M([...romp(0.37, 1.18), ...kop(0.62, [cyl(0.03, 0.115, 0.13, C.ijzer, 0, 0.7, 0, 8), box(0.02, 0.09, 0.03, C.ijzer, 0, 0.61, 0.1)]), box(0.36, 0.06, 0.18, 0x6b5a48, 0, 0.5, 0)]), leg: been(), arm: M([armB(), cyl(0.018, 0.018, 0.5, C.hout, 0, 0.02, 0.16, 4, 0.7), box(0.03, 0.2, 0.17, C.ijzer, 0, 0.17, 0.36, 0.7)]), legX: 0.07, legY: 0.23, armPos: [0.18, 0.49, 0], ride: 0 }),
+  slingeraar: () => ({ body: M([...romp(), ...kop(0.6, [cyl(0.1, 0.1, 0.035, TEAM, 0, 0.63, 0, 8)]), ball(0.07, C.leem, 0.09, 0.27, -0.12)]), leg: been(), arm: M([armB(), box(0.014, 0.014, 0.34, C.donker, 0, -0.1, 0.3), ball(0.035, C.klei, 0, -0.1, 0.47, 1, 0)]), legX: 0.065, legY: 0.23, armPos: [0.15, 0.47, 0], ride: 0 }),
+  boogschutter: () => ({ body: M([...romp(), ...kop(0.6, [cyl(0.02, 0.115, 0.17, 0x4d6a3a, 0, 0.69, -0.02, 7)]), cyl(0.045, 0.045, 0.28, C.donker, 0.05, 0.44, -0.15, 6, 0.2, 0, 0.3)]), leg: been(), arm: M([armB(), fin(new THREE.TorusGeometry(0.26, 0.014, 4, 9, Math.PI), C.hout, 0, -0.08, 0.14, 0, -Math.PI / 2, 0)]), legX: 0.065, legY: 0.23, armPos: [0.15, 0.47, 0], ride: 0 }),
+  ruiter: () => ({ body: M([...paardB(), ...romp(0.78), ...kop(1.02, [cyl(0.04, 0.115, 0.11, C.ijzer, 0, 1.09, 0, 8)])]), leg: M([box(0.06, 0.34, 0.07, C.paard, 0, -0.17, 0), box(0.065, 0.05, 0.08, C.zwart, 0, -0.33, 0)]), arm: M([armB(), cyl(0.014, 0.014, 1.1, C.hout, 0, -0.05, 0.3, 4, 1.25), cyl(0.002, 0.035, 0.14, C.ijzer, 0, 0.14, 0.87, 5, 1.25)]), legX: 0.075, legY: 0.36, armPos: [0.15, 0.88, 0], ride: 1 }),
+  ram: () => ({ body: M([wiel(-0.27, 0.35), wiel(0.27, 0.35), wiel(-0.27, -0.35), wiel(0.27, -0.35), box(0.46, 0.08, 1.0, C.hout, 0, 0.24, 0), roof(0.72, 0.36, 1.12, 0x6d5138, 0.46), box(0.3, 0.05, 0.4, TEAM, 0, 0.84, 0), ...[-0.42, 0.42].flatMap(z => [-0.2, 0.2].map(x => box(0.05, 0.26, 0.05, C.donker, x, 0.36, z)))]), leg: null, arm: M([cyl(0.09, 0.09, 1.2, C.hout, 0, 0, 0.12, 8, Math.PI / 2), cyl(0.11, 0.08, 0.16, C.ijzer, 0, 0, 0.76, 8, Math.PI / 2)]), legX: 0, legY: 0, armPos: [0, 0.4, 0], ride: 2 }),
+  steenwerper: () => ({ body: M([wiel(-0.3, 0.32), wiel(0.3, 0.32), wiel(-0.3, -0.32), wiel(0.3, -0.32), box(0.5, 0.1, 0.95, C.hout, 0, 0.25, 0), box(0.07, 0.6, 0.09, C.donker, -0.2, 0.56, 0.1), box(0.07, 0.6, 0.09, C.donker, 0.2, 0.56, 0.1), box(0.5, 0.07, 0.1, C.donker, 0, 0.86, 0.1), box(0.34, 0.2, 0.03, TEAM, 0, 0.7, 0.16)]), leg: null, arm: M([box(0.07, 0.07, 0.85, C.hout, 0, 0, -0.4), cyl(0.13, 0.08, 0.08, C.donker, 0, 0.05, -0.8, 8), ball(0.09, C.steen, 0, 0.13, -0.8, 1, 0)]), legX: 0, legY: 0, armPos: [0, 0.38, 0.1], ride: 3 }),
+};

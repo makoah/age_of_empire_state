@@ -50,12 +50,19 @@ describe('computerspeler', () => {
     let ended = 0;
     for (const seed of [1, 2, 3, 4]) {
       const s = new Sim(cfg(2, 2, seed * 77)); let ms = performance.now(), kills = 0; const log: string[] = [];
-      while (s.s.winner < 0 && s.s.tick < 30000) { s.step([]); if (s.s.tick % 5000 === 0) log.push(s.s.players.map(p => `${p.age}/${p.pop}/${p.stat.kill}`).join(' ')); }
+      while (s.s.winner < 0 && s.s.tick < 40000) { s.step([]); if (s.s.tick % 5000 === 0) log.push(s.s.players.map(p => `${p.age}/${p.pop}/${p.stat.kill}`).join(' ')); }
       ms = performance.now() - ms; kills = s.s.players[0].stat.kill + s.s.players[1].stat.kill; console.log(seed, 'tick', s.s.tick, 'winnaar', s.s.winner, (ms / s.s.tick).toFixed(2) + 'ms', log.join(' | '));
       expect(Math.max(...s.s.players.map(p => p.age))).toBe(3); expect(kills).toBeGreaterThan(20); if (s.s.winner >= 0) ended++;
     }
     expect(ended).toBeGreaterThan(1);
   }, 120000);
+  it('valt pas aan na verkennen, en op Rustig laat en klein', () => {
+    for (const [lvl, min, max] of [[1, 9600, 5], [2, 6600, 9], [3, 4200, 14]]) for (const seed of [11, 12, 13]) {
+      const s = new Sim(cfg(2, lvl, seed * 31)); s.s.players[0].ai = 0; const P = s.s.players[1]; let zag = 0, eerste = 0, groep = 0;
+      while (!eerste && s.s.tick < 20000 && s.s.winner < 0) { s.step([]); if (!zag && P.found.length) zag = s.s.tick; if (P.golf) { eerste = s.s.tick; groep = s.units.filter(u => u.o === 1 && u.ord?.t === 'amove').length; } }
+      console.log('niveau', lvl, 'gevonden', zag, 'aanval', eerste, 'groep', groep); expect(zag).toBeGreaterThan(0); expect(eerste).toBeGreaterThanOrEqual(Math.max(min, zag)); expect(groep).toBeLessThanOrEqual(max);
+    }
+  }, 60000);
   it('8 spelers blijven ruim binnen de tijd per stap', () => {
     const s = new Sim(cfg(8, 3, 5)); run(s, 8000); const t = performance.now(); run(s, 1000); const ms = (performance.now() - t) / 1000; console.log('8 spelers', ms.toFixed(2), 'ms/stap', s.units.length, 'eenheden'); expect(ms).toBeLessThan(40);
   }, 120000);

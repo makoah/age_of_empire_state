@@ -4,12 +4,13 @@ import { blockedBy, canPay, costOf } from './sim';
 import { BUILDS, RES, RESKIND, Res, UNITS } from './defs';
 import { PLAAT } from './map';
 
-const DOEL = [0, 20, 32, 42], GOLF = [0, 9, 13, 17], EERST = [0, 6600, 4500, 3300], TUSSEN = [0, 3000, 2000, 1400];
+const DOEL = [0, 20, 32, 42], GOLF = [0, 5, 9, 14], GROEI = [0, 2, 4, 7], EERST = [0, 9600, 6600, 4200], TUSSEN = [0, 3000, 2200, 1500];
 const KIND: Record<Res, string> = { f: 'braam', w: 'boom', c: 'klei', s: 'zout' };
 
 export function think(S: Sim, p: number) {
   const P = S.s.players[p], L = P.ai, T = S.s.tick;
-  const B = S.blds.filter(b => b.o === p && b.hp > 0), U = S.units.filter(u => u.o === p), V = U.filter(u => u.k === 'dorpeling'), A = U.filter(u => u.k !== 'dorpeling');
+  const B = S.blds.filter(b => b.o === p && b.hp > 0), U = S.units.filter(u => u.o === p), V = U.filter(u => u.k === 'dorpeling'), A = U.filter(u => u.k !== 'dorpeling' && u.id !== P.sc);
+  scout(S, p, U, A);
   const cnt = (k: string) => B.filter(b => b.k === k).length, ok = (k: string) => B.filter(b => b.k === k && S.built(b));
   const base = ok('terp')[0] ?? B[0]; if (!base) { if (A.length && T % 100 < 10) wave(S, p, A); return; }
   const bx = base.x + 1.5, by = base.y + 1.5;
@@ -94,14 +95,29 @@ export function think(S: Sim, p: number) {
       return;
     }
   }
-  if (!P.aw) P.aw = EERST[L]; const size = GOLF[L] + Math.floor(T / 3500) * (L + 1);
-  if (T >= P.aw && A.length >= Math.min(size, [0, 22, 40, 64][L])) { P.aw = T + TUSSEN[L]; wave(S, p, A); }
+  if (!P.aw) P.aw = EERST[L]; const size = Math.min(GOLF[L] + P.golf * GROEI[L], [0, 22, 40, 64][L]); // elke aanval is wat groter dan de vorige
+  if (T >= P.aw && A.length >= size && wave(S, p, A.slice(0, size))) { P.aw = T + TUSSEN[L]; P.golf++; }
 }
+/** Valt het dichtstbijzijnde ontdekte gebouw aan. Geeft false als er nog niets gevonden is. */
 function wave(S: Sim, p: number, A: Ent[]) {
-  const a = A[0]; let t: Ent | null = null, bd = 1e9;
-  for (const b of S.blds) if (S.enemy(p, b.o) && b.k !== 'palissade') { const d = S.dist(a.x, a.y, b) + (b.k === 'terp' ? 0 : 6); if (d < bd) { bd = d; t = b; } }
-  if (!t) for (const u of S.units) if (S.enemy(p, u.o)) { t = u; break; }
-  if (t) S.apply(p, { c: 'amove', u: A.map(a => a.id), x: t.x, y: t.y + (t.prog === undefined ? 0 : BUILDS[t.k].size + 0.5) });
+  const a = A[0], F = S.s.players[p].found; let t: Ent | null = null, bd = 1e9;
+  for (const b of S.blds) if (b.hp > 0 && S.enemy(p, b.o) && b.k !== 'palissade' && F.includes(b.id)) { const d = S.dist(a.x, a.y, b) + (b.k === 'terp' ? 0 : 6); if (d < bd) { bd = d; t = b; } }
+  if (!t) return false;
+  S.apply(p, { c: 'amove', u: A.map(a => a.id), x: t.x, y: t.y + BUILDS[t.k].size + 0.5 }); return true;
+}
+/** Onthoudt wat eigen mensen zien en stuurt een verkenner zolang er geen vijandelijk gebouw bekend is. */
+function scout(S: Sim, p: number, U: Ent[], A: Ent[]) {
+  const P = S.s.players[p], T = S.s.tick;
+  P.found = P.found.filter(i => S.byId.has(i));
+  for (const b of S.blds) if (S.enemy(p, b.o) && b.k !== 'palissade' && !P.found.includes(b.id) && U.some(u => S.dist(u.x, u.y, b) < UNITS[u.k].sight)) P.found.push(b.id);
+  let v = U.find(u => u.id === P.sc);
+  if (P.found.length) { if (v) { const [x, y] = S.map.spawns[p]; S.apply(p, { c: 'move', u: [v.id], x: x + 3, y: y + 3 }); } P.sc = 0; return; }
+  if (!v) { if (T < EERST[P.ai] * 0.5 || !A.length) return; v = A.find(a => a.k === 'ruiter') ?? A[0]; P.sc = v.id; A.splice(A.indexOf(v), 1); S.apply(p, { c: 'stop', u: [v.id] }); }
+  if (v.ord) return;
+  // Eerst de plekken waar een nederzetting kan liggen, daarna willekeurige hoeken van de kaart.
+  const k = P.si++, sp = S.map.spawns, n = sp.length;
+  const [x, y] = k < n - 1 ? sp[(p + 1 + k) % n] : [2 + S.rnd() * (S.n - 4), 2 + S.rnd() * (S.n - 4)];
+  S.apply(p, { c: 'move', u: [v.id], x, y });
 }
 function fuik(S: Sim, p: number, x: number, y: number, v: Ent | null) {
   if (!v) return; let b = -1, bd = 22 * 22; const n = S.n;

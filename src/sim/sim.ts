@@ -17,7 +17,8 @@ export interface Ent {
 export interface PlayerCfg { naam: string; volk: string; kleur: number; team: number; ai: number }
 export interface Player extends PlayerCfg {
   res: Record<Res, number>; age: number; up: Record<string, number>; dead: boolean; pop: number; cap: number;
-  aw: number; stat: { col: number; kill: number; lost: number; built: number; peak: number };
+  aw: number; golf: number; found: number[]; sc: number; si: number; // computer: volgende aanval, aantal aanvallen, ontdekte gebouwen, verkenner
+  stat: { col: number; kill: number; lost: number; built: number; peak: number };
 }
 export interface Settings { seed: number; players: PlayerCfg[]; speed: number }
 export interface State { tick: number; rng: number; nextId: number; seed: number; n: number; players: Player[]; ents: Ent[]; winner: number }
@@ -84,7 +85,7 @@ export class Sim implements Grid {
     const P = set!.players, n = mapSize(P.length);
     this.s = {
       tick: 0, rng: set!.seed | 0, nextId: 1, seed: set!.seed, n, winner: -1, ents: [],
-      players: P.map(p => ({ ...p, res: { f: 250, w: 250, c: 100, s: 50 }, age: 1, up: {}, dead: false, pop: 0, cap: 0, aw: 0, stat: { col: 0, kill: 0, lost: 0, built: 0, peak: 0 } })),
+      players: P.map(p => ({ ...p, res: { f: 250, w: 250, c: 100, s: 50 }, age: 1, up: {}, dead: false, pop: 0, cap: 0, aw: 0, golf: 0, found: [], sc: 0, si: 0, stat: { col: 0, kill: 0, lost: 0, built: 0, peak: 0 } })),
     };
     this.map = genMap(set!.seed, n, P.length); this.n = n; this.caches();
     for (const [k, x, y] of this.map.res) this.add({ id: 0, k, o: -1, x, y, hp: 1, amt: RESKIND[k].amt });
